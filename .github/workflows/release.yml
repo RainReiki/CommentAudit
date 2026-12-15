@@ -20,6 +20,8 @@ jobs:
           find . -name '*.php' -not -path './.git/*' -print0 | xargs -0 -n1 php -l
           php tests/language.php
           php tests/updater.php
+          php tests/settings.php
+          node tests/settings.js
           python - <<'PY'
           import os, re, subprocess
           from pathlib import Path
@@ -39,6 +41,16 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --draft --title "CommentAudit ${GITHUB_REF_NAME#v}" --generate-notes
+          python - <<'PY'
+          import os, re
+          from pathlib import Path
+          version = os.environ['GITHUB_REF_NAME'].removeprefix('v')
+          changelog = Path('CHANGELOG.md').read_text(encoding='utf-8')
+          match = re.search(r'^## ' + re.escape(version) + r'[^\n]*\n(.*?)(?=^## |\Z)', changelog, re.M | re.S)
+          if not match:
+              raise SystemExit('Missing release notes in CHANGELOG.md')
+          Path('dist/release-notes.md').write_text(match.group(1).strip() + '\n', encoding='utf-8')
+          PY
+          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --draft --title "CommentAudit ${GITHUB_REF_NAME#v}" --notes-file dist/release-notes.md
           gh release upload "$GITHUB_REF_NAME" dist/CommentAudit-*.zip dist/commentaudit-update.json --clobber
-          gh release edit "$GITHUB_REF_NAME" --draft=false --latest
+          gh release edit "$GITHUB_REF_NAME" --notes-file dist/release-notes.md --draft=false --latest

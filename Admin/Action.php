@@ -34,7 +34,7 @@ class Action extends Base implements ActionInterface
 
         $do = (string) $this->request->get('do', '');
 
-        if (in_array($do, ['save-advanced', 'clear-cache', 'set-trust', 'blacklist', 'history-scan', 'history-moderate', 'models', 'update-check', 'update-install', 'update-recover'], true)
+        if (in_array($do, ['save-settings', 'save-advanced', 'clear-cache', 'set-trust', 'blacklist', 'history-scan', 'history-moderate', 'models', 'update-check', 'update-install', 'update-recover'], true)
             && !$this->request->isPost()) {
             $this->response->setStatus(405);
             return;
@@ -48,6 +48,9 @@ class Action extends Base implements ActionInterface
         Guard::assertReady();
 
         switch ($do) {
+            case 'save-settings':
+                $this->saveSettings();
+                break;
             case 'save-advanced':
                 $this->saveAdvanced();
                 break;
@@ -81,6 +84,27 @@ class Action extends Base implements ActionInterface
             default:
                 $this->back('overview');
         }
+    }
+
+    private function saveSettings(): void
+    {
+        $settings = Plugin::settings();
+        $submitted = $this->request->from(array_keys($settings));
+        foreach (['deepseekApiKey', 'blockWords', 'suspectWords', 'ipBlacklist', 'emailBlacklist', 'urlBlacklist'] as $field) {
+            // Request::get() treats an empty string as missing; clearing a field is intentional here.
+            if (array_key_exists($field, $_POST) && is_string($_POST[$field])) {
+                $submitted[$field] = $_POST[$field];
+            }
+        }
+        $submitted['wordScopes'] = $this->request->getArray('wordScopes');
+        $submitted['advancedCommentList'] = $this->request->get('advancedCommentList') === '1' ? 1 : 0;
+        Helper::configPlugin(Plugin::PLUGIN_NAME, SettingsForm::merge($settings, $submitted));
+        Notice::alloc()->set(_t('插件设置已保存'), 'success');
+        $group = $this->request->get('settingsGroup', 'connection');
+        $group = SettingsForm::normalizePanel((string) $group);
+        $this->response->redirect(Helper::options()->adminUrl(
+            'options-plugin.php?config=CommentAudit&section=rules#ca-category-' . $group, true
+        ));
     }
 
     private function updatePlugin(string $operation): void
@@ -167,7 +191,7 @@ class Action extends Base implements ActionInterface
         $settings['cacheTtl'] = $this->readDays('cacheTtl', (int) $settings['cacheTtl'], intdiv(PHP_INT_MAX - time(), 86400));
 
         Helper::configPlugin(Plugin::PLUGIN_NAME, $settings);
-        Notice::alloc()->set(_t('高级设置已保存'), 'success');
+        Notice::alloc()->set(_t('显示与数据设置已保存'), 'success');
         $this->back('advanced');
     }
 
@@ -471,6 +495,9 @@ class Action extends Base implements ActionInterface
      */
     private function back(string $tab): void
     {
+        if (in_array($tab, ['settings', 'advanced', 'updates'], true)) {
+            $this->response->redirect(Navigation::settingsUrl($tab === 'settings' ? 'rules' : 'system'));
+        }
         $url = Helper::options()->adminUrl(
             'extending.php?panel=' . urlencode('CommentAudit/panel.php') . '&tab=' . urlencode($tab),
             true

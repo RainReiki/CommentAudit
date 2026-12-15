@@ -18,6 +18,11 @@
                 tab.tabIndex = selected ? 0 : -1;
                 panels[position].hidden = !selected;
             });
+            var group = form.querySelector('[name="settingsGroup"]');
+            if (group) group.value = panels[index].id.replace('ca-category-', '');
+            if (window.history.replaceState) {
+                window.history.replaceState(null, '', '#' + panels[index].id);
+            }
         }
 
         tabs.forEach(function (tab, index) {
@@ -28,9 +33,11 @@
                 var next;
                 switch (event.key) {
                     case 'ArrowLeft':
+                    case 'ArrowUp':
                         next = (index + tabs.length - 1) % tabs.length;
                         break;
                     case 'ArrowRight':
+                    case 'ArrowDown':
                         next = (index + 1) % tabs.length;
                         break;
                     case 'Home':
@@ -52,6 +59,11 @@
         var validating = false;
         form.addEventListener('invalid', function (event) {
             if (validating) return;
+            var disclosure = event.target.closest('details');
+            while (disclosure) {
+                disclosure.open = true;
+                disclosure = disclosure.parentElement.closest('details');
+            }
             var index = panels.indexOf(event.target.closest('[role="tabpanel"]'));
             if (index === -1) return;
             validating = true;
@@ -59,8 +71,75 @@
             setTimeout(function () { validating = false; }, 0);
         }, true);
 
-        select(0);
+        function normalizeHash(hash) {
+            var aliases = { service: 'connection', model: 'connection', quota: 'system', local: 'rules', updates: 'system' };
+            var name = hash.replace('#ca-category-', '');
+            return '#ca-category-' + (aliases[name] || name);
+        }
+        var initialHash = window.location.hash ? normalizeHash(window.location.hash) : '';
+        if (form.getAttribute('data-update-pending') === '1') initialHash = '#ca-category-system';
+        if (!initialHash) initialHash = '#ca-category-' + (form.getAttribute('data-initial-panel') || 'connection');
+        var initial = panels.findIndex(function (panel) { return '#' + panel.id === initialHash; });
+        select(initial >= 0 ? initial : 0);
         tablist.hidden = false;
+        window.addEventListener('hashchange', function () {
+            var index = panels.findIndex(function (panel) { return '#' + panel.id === normalizeHash(window.location.hash); });
+            if (index >= 0) select(index);
+        });
+        var saveStatus = form.querySelector('.commentaudit-config-footer');
+        var saveBar = form.querySelector('.typecho-option-submit');
+        if (saveStatus && saveBar) saveBar.insertBefore(saveStatus, saveBar.firstChild);
+
+        var dirty = false;
+        var status = form.querySelector('[data-commentaudit-save-status]');
+        function markChanged(event) {
+            if (event.target.name === 'settingsGroup') return;
+            dirty = true;
+            form.classList.add('is-dirty');
+            if (status) status.textContent = '有未保存的修改，请点击“保存设置”。';
+        }
+        form.addEventListener('input', markChanged);
+        form.addEventListener('change', markChanged);
+        window.addEventListener('beforeunload', function (event) {
+            if (!dirty) return;
+            event.preventDefault();
+            event.returnValue = '';
+        });
+        form.addEventListener('submit', function () {
+            dirty = false;
+            if (status) status.textContent = '正在保存…';
+        });
+
+        function updateDependencies() {
+            var language = form.querySelector('select[name="englishRuleAction"]') || form.querySelector('[name="englishRuleAction"]:checked');
+            var ratio = form.querySelector('[name="englishRatioThreshold"]');
+            if (ratio && language) ratio.disabled = language.value === 'off';
+            var rate = form.querySelector('[name="ipRateLimit"]');
+            var rateWindow = form.querySelector('[name="ipRateWindow"]');
+            if (rate && rateWindow) rateWindow.disabled = Number(rate.value) === 0;
+        }
+        form.addEventListener('change', updateDependencies);
+        updateDependencies();
+
+        var test = form.querySelector('[data-commentaudit-test]');
+        var testResult = form.querySelector('[data-commentaudit-test-result]');
+        if (test && testResult) test.addEventListener('click', function () {
+            if (dirty) {
+                testResult.textContent = '请先保存修改，再测试连接。';
+                return;
+            }
+            test.disabled = true;
+            testResult.textContent = '正在测试连接…';
+            fetch(test.getAttribute('data-commentaudit-test'), { method: 'POST', credentials: 'same-origin' })
+                .then(function (response) { if (!response.ok) throw new Error(); return response.json(); })
+                .then(function (data) {
+                    testResult.textContent = data.success
+                        ? '连接正常' + (data.result && data.result.latency_ms ? ' · ' + data.result.latency_ms + ' ms' : '')
+                        : data.message || '连接失败，请检查服务地址、模型和密钥。';
+                })
+                .catch(function () { testResult.textContent = '测试失败，请检查网络或重新登录。'; })
+                .finally(function () { test.disabled = false; });
+        });
     });
 })();
 
@@ -75,34 +154,25 @@
 
     var tools = document.createElement('div');
     tools.className = 'commentaudit-model-tools';
-    tools.style.marginTop = '8px';
-    tools.style.display = 'flex';
-    tools.style.alignItems = 'center';
-    tools.style.gap = '8px';
-    tools.style.flexWrap = 'wrap';
 
-    var button = document.createElement('button');
-    button.type = 'button';
-    button.className = 'btn';
-    button.textContent = '获取模型列表';
-
-    var status = document.createElement('span');
-    status.className = 'commentaudit-muted';
-    status.setAttribute('role', 'status');
-    status.textContent = '保存设置后可获取列表';
+    var form = input.closest('form');
+    var button = form.querySelector('[data-commentaudit-models-button]');
+    var status = form.querySelector('[data-commentaudit-models-result]');
+    if (!button || !status) return;
 
     var select = document.createElement('select');
     select.className = 'text';
-    select.style.maxWidth = '320px';
     select.style.display = 'none';
     select.setAttribute('aria-label', '模型列表');
 
-    tools.appendChild(button);
     tools.appendChild(select);
-    tools.appendChild(status);
     input.parentNode.insertBefore(tools, input.nextSibling);
 
     button.addEventListener('click', function () {
+        if (input.closest('form').classList.contains('is-dirty')) {
+            status.textContent = '请先保存修改，再获取模型列表';
+            return;
+        }
         button.disabled = true;
         select.style.display = 'none';
         select.innerHTML = '';
@@ -159,6 +229,7 @@
     select.addEventListener('change', function () {
         if (!select.value) return;
         input.value = select.value;
+        input.dispatchEvent(new Event('input', { bubbles: true }));
         status.textContent = '已选择 ' + select.value;
     });
 })();

@@ -5,6 +5,7 @@ use TypechoPlugin\CommentAudit\Plugin;
 use TypechoPlugin\CommentAudit\Repository;
 use TypechoPlugin\CommentAudit\Rule\WordFilter;
 use TypechoPlugin\CommentAudit\Update\Guard;
+use TypechoPlugin\CommentAudit\Admin\Navigation;
 use Widget\Options;
 
 if (!defined('__TYPECHO_ADMIN__')) {
@@ -20,18 +21,19 @@ $adminPath = __TYPECHO_ROOT_DIR__ . '/' . trim(
 $plugin = Plugin::settings();
 $tabs = [
     'overview' => _t('概览'),
-    'reputation' => _t('信誉管理'),
     'logs' => _t('审核日志'),
     'history' => _t('历史扫描'),
-    'advanced' => _t('高级设置'),
-    'updates' => _t('在线升级'),
+    'reputation' => _t('访客信誉度'),
 ];
 $tab = $request->get('tab', 'overview');
+if (in_array($tab, ['settings', 'advanced', 'updates'], true)) {
+    $options->response->redirect(Navigation::settingsUrl($tab === 'settings' ? 'rules' : 'system'));
+}
 $tab = is_string($tab) && isset($tabs[$tab]) ? $tab : 'overview';
-if (Guard::pending()) { $tab = 'updates'; }
+if (Guard::pending()) { $options->response->redirect(Navigation::settingsUrl('system')); }
 
 $panelBase = 'extending.php?panel=' . urlencode('CommentAudit/panel.php');
-$pluginSettingsUrl = $options->adminUrl('options-plugin.php?config=CommentAudit', true);
+$pluginSettingsUrl = Navigation::settingsUrl();
 $tabUrl = static function ($name) use ($options, $panelBase) {
     return $options->adminUrl($panelBase . '&tab=' . urlencode($name), true);
 };
@@ -59,7 +61,7 @@ require $adminPath . '/menu.php';
     <div class="body container commentaudit-wrap commentaudit-scope">
         <header class="commentaudit-hero">
             <div>
-                <p class="commentaudit-eyebrow">CommentAudit</p>
+                <p class="commentaudit-eyebrow">AI评论审核 <span class="commentaudit-version">v<?php echo $h(Plugin::VERSION); ?></span></p>
                 <h2><?php echo $h($tabs[$tab]); ?></h2>
                 <p><?php
                     $intro = [
@@ -67,19 +69,16 @@ require $adminPath . '/menu.php';
                         'reputation' => _t('查找访客信誉，设置白名单或恢复自动评级。'),
                         'logs' => _t('筛选历史审核记录并查看判定详情。'),
                         'history' => _t('用当前规则检查站内已有的评论，找出需要复核的内容。'),
-                        'advanced' => _t('管理评论列表增强、日志保留和 AI 缓存。'),
-                        'updates' => _t('从 GitHub Releases 检查正式版本，仅更新差异文件。'),
                     ];
                     echo $h($intro[$tab]);
                 ?></p>
             </div>
-            <a class="btn" href="<?php echo $h($pluginSettingsUrl); ?>"><?php _e('打开插件设置'); ?></a>
+            <div class="commentaudit-hero-actions">
+                <span class="commentaudit-status<?php if (trim((string) $plugin['deepseekApiKey']) === ''): ?> is-pending<?php endif; ?>"><?php echo trim((string) $plugin['deepseekApiKey']) !== '' ? _t('AI 已配置 · 连接待验证') : _t('AI 待配置'); ?></span>
+                <a class="btn" href="<?php echo $h($pluginSettingsUrl); ?>"><?php _e('插件设置'); ?></a>
+            </div>
         </header>
-        <nav class="commentaudit-nav" aria-label="<?php _e('评论审核页面'); ?>">
-            <?php foreach ($tabs as $name => $label): ?>
-                <a href="<?php echo $h($tabUrl($name)); ?>"<?php if ($tab === $name): ?> aria-current="page"<?php endif; ?>><?php echo $h($label); ?></a>
-            <?php endforeach; ?>
-        </nav>
+        <?php Navigation::render($tab); ?>
 
         <?php if ($tab === 'overview'): ?>
             <?php
@@ -94,16 +93,26 @@ require $adminPath . '/menu.php';
                 'generated_at' => time(),
             ];
             $recent = [];
+            $overviewError = false;
             try {
                 Repository::pruneLogs((int) $plugin['logRetention']);
             } catch (\Throwable $e) {
+                $overviewError = true;
             }
             try {
                 $stats = Repository::stats();
                 $recent = Repository::recentLogs(15);
             } catch (\Throwable $e) {
+                $overviewError = true;
             }
             ?>
+            <?php if ($overviewError): ?><p class="commentaudit-notice" role="alert"><?php _e('部分统计暂时无法读取，请刷新页面后重试。'); ?></p><?php endif; ?>
+            <?php if (trim((string) $plugin['deepseekApiKey']) === ''): ?>
+                <aside class="commentaudit-onboarding">
+                    <div><strong><?php _e('完成 AI 连接，让审核开始工作'); ?></strong><p><?php _e('本地规则已启用。未配置 API Key 时，其余评论会进入待审。'); ?></p></div>
+                    <a class="btn primary" href="<?php echo $h($pluginSettingsUrl); ?>"><?php _e('配置 AI 服务'); ?></a>
+                </aside>
+            <?php endif; ?>
             <div class="commentaudit-card">
                 <h3><?php _e('今日概览'); ?></h3>
                 <div class="commentaudit-stat">
@@ -125,6 +134,7 @@ require $adminPath . '/menu.php';
                 </p>
             </div>
 
+            <div class="commentaudit-overview-grid">
             <div class="commentaudit-card">
                 <h3><?php _e('运行状态'); ?></h3>
                 <table class="commentaudit-table">
@@ -136,9 +146,9 @@ require $adminPath . '/menu.php';
                     </tbody>
                 </table>
                 <div class="commentaudit-actions">
-                    <button type="button" class="btn" id="commentaudit-overview-test"
+                    <button type="button" class="btn" id="commentaudit-overview-test"<?php if (trim((string) $plugin['deepseekApiKey']) === ''): ?> disabled<?php endif; ?>
                             data-url="<?php echo $h($actionUrl('test-connection')); ?>"><?php _e('测试连接'); ?></button>
-                    <span id="commentaudit-overview-test-result" role="status" class="commentaudit-muted"><?php _e('尚未测试'); ?></span>
+                    <span id="commentaudit-overview-test-result" role="status" class="commentaudit-muted"><?php echo trim((string) $plugin['deepseekApiKey']) === '' ? _t('请先配置 API Key') : _t('尚未测试连接'); ?></span>
                 </div>
             </div>
 
@@ -156,11 +166,13 @@ require $adminPath . '/menu.php';
                     <tr><th><?php _e('明确违禁词 / 疑似词'); ?></th><td><?php echo count(WordFilter::lines($plugin['blockWords'])); ?> / <?php echo count(WordFilter::lines($plugin['suspectWords'])); ?></td></tr>
                     <tr><th><?php _e('词表作用域'); ?></th><td><?php echo $scopeText ? $h(implode('、', $scopeText)) : _t('未选择'); ?></td></tr>
                     <tr><th><?php _e('IP / 邮箱 / 网址黑名单'); ?></th><td><?php echo count(WordFilter::lines($plugin['ipBlacklist'])); ?> / <?php echo count(WordFilter::lines($plugin['emailBlacklist'])); ?> / <?php echo count(WordFilter::lines($plugin['urlBlacklist'])); ?></td></tr>
-                    <tr><th><?php _e('本地预检'); ?></th><td><?php echo _t('IP %s 条 / %s 秒；链接上限 %s', (int) $plugin['ipRateLimit'], (int) $plugin['ipRateWindow'], (int) $plugin['linkLimit']); ?></td></tr>
+                    <tr><th><?php _e('本地预检'); ?></th><td><?php echo (int) $plugin['ipRateLimit'] > 0
+                        ? _t('每 IP %s 条 / %s 秒', (int) $plugin['ipRateLimit'], (int) $plugin['ipRateWindow']) : _t('频率不限'); ?> · <?php echo _t('链接上限 %s', (int) $plugin['linkLimit']); ?></td></tr>
                     <tr><th><?php _e('三档阈值'); ?></th><td><?php echo $h($plugin['thresholdNew']); ?> / <?php echo $h($plugin['thresholdNormal']); ?> / <?php echo $h($plugin['thresholdTrusted']); ?></td></tr>
                     <tr><th><?php _e('评论列表增强'); ?></th><td><?php echo !empty($plugin['advancedCommentList']) ? _t('已开启') : _t('未开启'); ?></td></tr>
                     </tbody>
                 </table>
+            </div>
             </div>
 
             <script>
@@ -197,12 +209,12 @@ require $adminPath . '/menu.php';
             </script>
 
             <div class="commentaudit-card">
-                <h3><?php _e('最近决策'); ?></h3>
+                <div class="commentaudit-card-heading"><h3><?php _e('最近决策'); ?></h3><a href="<?php echo $h($tabUrl('logs')); ?>"><?php _e('查看全部记录'); ?> →</a></div>
                 <table class="commentaudit-table commentaudit-log-table">
                     <thead><tr><th><?php _e('时间'); ?></th><th><?php _e('作者'); ?></th><th><?php _e('决策'); ?></th><th><?php _e('原因'); ?></th><th><?php _e('信誉'); ?></th></tr></thead>
                     <tbody>
                     <?php if (empty($recent)): ?>
-                        <tr><td colspan="5" class="commentaudit-muted"><?php _e('暂无记录'); ?></td></tr>
+                        <tr><td colspan="5" class="commentaudit-empty"><strong><?php _e('还没有审核记录'); ?></strong><p><?php _e('收到评论后，审核结果会显示在这里。'); ?></p></td></tr>
                     <?php else: ?>
                         <?php foreach ($recent as $row): ?>
                             <tr>
@@ -222,9 +234,11 @@ require $adminPath . '/menu.php';
             <?php
             $keyword = (string) $request->get('q', '');
             $rows = [];
+            $listError = false;
             try {
                 $rows = Repository::recentReputations($keyword, 100);
             } catch (\Throwable $e) {
+                $listError = true;
             }
             ?>
             <div class="commentaudit-card">
@@ -232,21 +246,23 @@ require $adminPath . '/menu.php';
                 <form class="commentaudit-search" method="get" action="<?php echo $h($options->adminUrl('extending.php', true)); ?>">
                     <input type="hidden" name="panel" value="CommentAudit/panel.php">
                     <input type="hidden" name="tab" value="reputation">
-                    <input aria-label="<?php _e('搜索访客'); ?>" type="search" name="q" value="<?php echo $h($keyword); ?>" placeholder="<?php _e('邮箱 / 昵称 / IP'); ?>">
+                    <input aria-label="<?php _e('搜索访客'); ?>" type="search" name="q" value="<?php echo $h($keyword); ?>" placeholder="<?php _e('邮箱 / IP'); ?>">
                     <button type="submit" class="btn"><?php _e('搜索'); ?></button>
+                    <?php if ($keyword !== ''): ?><a href="<?php echo $h($tabUrl('reputation')); ?>"><?php _e('清除搜索'); ?></a><?php endif; ?>
                 </form>
-                <p class="commentaudit-desc"><?php _e('新用户：通过 0 条；普通用户：通过 1–2 条；老访客：通过 ≥3 条且 90 天无 spam。'); ?></p>
+                <p class="commentaudit-desc"><?php _e('自动评级：新用户通过 0 条，普通用户通过 1–2 条，老访客通过至少 3 条且 90 天内无垃圾评论。白名单由管理员设置。'); ?></p>
+                <?php if ($listError): ?><p class="commentaudit-notice" role="alert"><?php _e('信誉数据暂时无法读取，请刷新后重试。'); ?></p><?php endif; ?>
                 <div class="commentaudit-table-wrap">
                     <table class="commentaudit-table commentaudit-reputation-table">
                         <thead><tr><th><?php _e('身份'); ?></th><th><?php _e('等级'); ?></th><th><?php _e('通过'); ?></th><th><?php _e('待审'); ?></th><th><?php _e('垃圾'); ?></th><th><?php _e('24h 中度辱骂'); ?></th><th><?php _e('最近出现'); ?></th><th><?php _e('操作'); ?></th></tr></thead>
                         <tbody>
                         <?php if (empty($rows)): ?>
-                            <tr><td colspan="8" class="commentaudit-muted"><?php _e('暂无记录'); ?></td></tr>
+                            <tr><td colspan="8" class="commentaudit-empty"><strong><?php echo $listError ? _t('数据加载失败') : ($keyword !== '' ? _t('没有匹配的访客') : _t('还没有访客信誉记录')); ?></strong><p><?php echo $listError ? _t('请刷新页面后重试。') : ($keyword !== '' ? _t('试试其他邮箱或 IP。') : _t('收到评论后会自动建立访客信誉。')); ?></p></td></tr>
                         <?php else: ?>
                             <?php foreach ($rows as $row): ?>
                                 <tr>
                                     <td data-label="<?php _e('身份'); ?>"><span class="commentaudit-identity"><?php echo $h($row['identity_value']); ?></span></td>
-                                    <td data-label="<?php _e('等级'); ?>"><?php echo $h($trustLabel($row['trust_level'])); ?></td>
+                                    <td data-label="<?php _e('等级'); ?>"><?php echo $h($trustLabel(Repository::computeTrustLevel($row))); ?></td>
                                     <td data-label="<?php _e('通过'); ?>"><?php echo (int) $row['approved_count']; ?></td>
                                     <td data-label="<?php _e('待审'); ?>"><?php echo (int) $row['waiting_count']; ?></td>
                                     <td data-label="<?php _e('垃圾'); ?>"><?php echo (int) $row['spam_count']; ?></td>
@@ -256,8 +272,8 @@ require $adminPath . '/menu.php';
                                         <form method="post" action="<?php echo $h($actionUrl('set-trust')); ?>" class="commentaudit-trust-form">
                                             <input type="hidden" name="identity_hash" value="<?php echo $h($row['identity_hash']); ?>">
                                             <select name="mode" aria-label="<?php _e('信誉模式'); ?>">
-                                                <option value="whitelist"><?php _e('白名单'); ?></option>
-                                                <option value="auto"><?php _e('恢复自动'); ?></option>
+                                                <option value="auto"<?php if ($row['trust_level'] !== 'whitelist'): ?> selected<?php endif; ?>><?php _e('自动评级'); ?></option>
+                                                <option value="whitelist"<?php if ($row['trust_level'] === 'whitelist'): ?> selected<?php endif; ?>><?php _e('白名单'); ?></option>
                                             </select>
                                             <button type="submit" class="btn btn-s"><?php _e('保存'); ?></button>
                                         </form>
@@ -268,6 +284,7 @@ require $adminPath . '/menu.php';
                         </tbody>
                     </table>
                 </div>
+                <p class="commentaudit-muted commentaudit-list-note"><?php echo _t('显示最近 %s 位访客，最多 100 位。', count($rows)); ?></p>
             </div>
 
         <?php elseif ($tab === 'logs'): ?>
@@ -278,10 +295,14 @@ require $adminPath . '/menu.php';
                 'trust_level' => (string) $request->get('trust_level', ''),
                 'keyword' => (string) $request->get('keyword', ''),
             ];
+            if (!in_array($filters['decision'], ['', 'approved', 'waiting', 'rejected', 'spam'], true)) { $filters['decision'] = ''; }
+            if (!in_array($filters['trust_level'], ['', 'new', 'normal', 'trusted', 'whitelist'], true)) { $filters['trust_level'] = ''; }
             $rows = [];
+            $listError = false;
             try {
                 $rows = Repository::recentLogs(100, $filters);
             } catch (\Throwable $e) {
+                $listError = true;
             }
             ?>
             <div class="commentaudit-card">
@@ -312,15 +333,17 @@ require $adminPath . '/menu.php';
                         <input type="text" id="ca-filter-keyword" name="keyword" value="<?php echo $h($filters['keyword']); ?>" placeholder="<?php _e('作者 / 邮箱 / IP / AI 原因'); ?>">
                     </div>
                     <div class="commentaudit-actions">
-                        <button type="submit" class="btn"><?php _e('筛选'); ?></button>
+                        <button type="submit" class="btn primary"><?php _e('筛选'); ?></button>
+                        <?php if (array_filter($filters)): ?><a href="<?php echo $h($tabUrl('logs')); ?>"><?php _e('重置筛选'); ?></a><?php endif; ?>
                     </div>
                 </form>
+                <?php if ($listError): ?><p class="commentaudit-notice" role="alert"><?php _e('审核日志暂时无法读取，请刷新后重试。'); ?></p><?php endif; ?>
 
                 <table class="commentaudit-table commentaudit-log-table">
                     <thead><tr><th><?php _e('评论内容'); ?></th><th><?php _e('评论者'); ?></th><th><?php _e('审核状态'); ?></th><th><?php _e('时间'); ?></th><th><?php _e('详情'); ?></th></tr></thead>
                     <tbody>
                     <?php if (empty($rows)): ?>
-                        <tr><td colspan="5" class="commentaudit-muted"><?php _e('暂无记录'); ?></td></tr>
+                        <tr><td colspan="5" class="commentaudit-empty"><strong><?php echo $listError ? _t('日志加载失败') : (array_filter($filters) ? _t('没有符合条件的记录') : _t('还没有审核日志')); ?></strong><p><?php echo $listError ? _t('请刷新页面后重试。') : (array_filter($filters) ? _t('调整筛选条件，或重置筛选查看全部记录。') : _t('新评论的审核结果将自动记录在这里，也可以切换到“历史扫描”检查已有评论。')); ?></p></td></tr>
                     <?php else: ?>
                         <?php foreach ($rows as $row): ?>
                             <?php
@@ -372,6 +395,7 @@ require $adminPath . '/menu.php';
                     <?php endif; ?>
                     </tbody>
                 </table>
+                <p class="commentaudit-muted commentaudit-list-note"><?php echo _t('显示最近 %s 条记录，最多 100 条。', count($rows)); ?></p>
             </div>
 
             <dialog id="commentaudit-log-modal" class="commentaudit-modal" aria-labelledby="commentaudit-log-modal-title">
@@ -496,46 +520,6 @@ require $adminPath . '/menu.php';
 
         <?php elseif ($tab === 'history'): ?>
             <?php require __DIR__ . '/Admin/history-panel.php'; ?>
-        <?php elseif ($tab === 'updates'): ?>
-            <?php require __DIR__ . '/Admin/update-panel.php'; ?>
-        <?php elseif ($tab === 'advanced'): ?>
-            <form method="post" action="<?php echo $h($actionUrl('save-advanced')); ?>">
-                <div class="commentaudit-grid">
-                    <section class="commentaudit-card">
-                        <h3><?php _e('评论列表'); ?></h3>
-                        <div class="commentaudit-field">
-                            <label class="commentaudit-toggle">
-                                <input type="checkbox" name="advancedCommentList" value="1"<?php if (!empty($plugin['advancedCommentList'])): ?> checked<?php endif; ?>>
-                                <?php _e('启用评论列表增强'); ?>
-                            </label>
-                            <p class="description"><?php _e('在原生评论列表显示审核理由、信誉、AI 置信度和快捷拉黑操作。'); ?></p>
-                        </div>
-                    </section>
-                    <section class="commentaudit-card">
-                        <h3><?php _e('数据保留'); ?></h3>
-                        <div class="commentaudit-field">
-                            <label for="ca-log-retention"><?php _e('审核日志保留（天）'); ?></label>
-                            <input id="ca-log-retention" type="number" name="logRetention" min="1" max="3650" required value="<?php echo (int) $plugin['logRetention']; ?>">
-                            <p class="description"><?php _e('打开概览时会清理超期日志。默认保留 90 天。'); ?></p>
-                        </div>
-                        <div class="commentaudit-field">
-                            <label for="ca-cache-ttl"><?php _e('新增 AI 缓存有效期（天）'); ?></label>
-                            <input id="ca-cache-ttl" type="number" name="cacheTtl" min="1" required value="<?php echo (int) $plugin['cacheTtl']; ?>">
-                            <p class="description"><?php _e('保存后，新写入的缓存采用此有效期。默认 7 天。'); ?></p>
-                        </div>
-                    </section>
-                </div>
-                <div class="commentaudit-actions commentaudit-save">
-                    <button type="submit" class="btn primary"><?php _e('保存高级设置'); ?></button>
-                </div>
-            </form>
-            <section class="commentaudit-card">
-                <h3><?php _e('缓存维护'); ?></h3>
-                <p class="commentaudit-desc"><?php _e('清空后，下次审核相同内容时会重新调用 AI。'); ?></p>
-                <form method="post" action="<?php echo $h($actionUrl('clear-cache')); ?>">
-                    <button type="submit" class="btn"><?php _e('清空 AI 缓存'); ?></button>
-                </form>
-            </section>
         <?php endif; ?>
     </div>
 </main>

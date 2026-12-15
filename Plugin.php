@@ -31,12 +31,12 @@ require_once __DIR__ . '/Update/Guard.php';
  *
  * @package CommentAudit
  * @author 羽忆
- * @version 1.1.0
+ * @version 1.2.0
  * @link https://lizihao.com/
  */
 class Plugin implements PluginInterface
 {
-    public const VERSION = '1.1.0';
+    public const VERSION = '1.2.0';
     public const PLUGIN_NAME = 'CommentAudit';
 
     /**
@@ -63,8 +63,7 @@ class Plugin implements PluginInterface
             Helper::configPlugin(self::PLUGIN_NAME, self::defaultSettings());
         }
 
-        Helper::removePanel(3, 'CommentAudit/panel.php');
-        Helper::addPanel(3, 'CommentAudit/panel.php', _t('评论审核'), _t('审核规则与日志'), 'administrator');
+        self::registerAdminMenu();
 
         Helper::removeAction('comment-audit');
         Helper::addAction('comment-audit', 'TypechoPlugin\\CommentAudit\\Admin\\Action');
@@ -80,7 +79,7 @@ class Plugin implements PluginInterface
         // 原生评论列表增强，默认关闭；在 NewAdmin 的 begin_15 之后执行。
         TypechoPlugin::factory('admin/footer.php')->begin_20 = [__CLASS__, 'adminFooter'];
 
-        return _t('评论审核插件已启用，请到“管理 → 评论审核”配置规则。');
+        return _t('评论审核插件已启用，请到“AI评论审核”配置规则。');
     }
 
     /**
@@ -89,17 +88,59 @@ class Plugin implements PluginInterface
     public static function deactivate()
     {
         Update\Guard::assertReady();
-        Helper::removePanel(3, 'CommentAudit/panel.php');
+        self::removeAdminMenu();
         Helper::removeAction('comment-audit');
 
         // 数据表保留，避免误删历史日志和信誉数据。
         return _t('评论审核插件已禁用，数据表已保留。');
     }
 
-    /** 使用 Typecho 的原生保存流程。 */
+    /** 注册独立主菜单，同时迁移旧的“管理”下的入口。 */
+    public static function registerAdminMenu(): void
+    {
+        Helper::removePanel(3, 'CommentAudit/panel.php');
+        $parents = Options::alloc()->panelTable['parent'] ?? [];
+        $key = array_search('AI评论审核', $parents, true);
+        $index = $key === false ? Helper::addMenu('AI评论审核') : $key + 10;
+        Helper::removePanel($index, 'CommentAudit/panel.php');
+        Helper::addPanel($index, 'CommentAudit/panel.php', _t('AI评论审核'), _t('AI评论审核'), 'administrator');
+    }
+
+    /** Existing 1.1.x footer hooks also run after an incremental update. */
+    public static function ensureAdminMenu(): void
+    {
+        if (Update\Guard::pending()) { return; }
+        $table = Options::alloc()->panelTable;
+        $key = array_search('AI评论审核', $table['parent'] ?? [], true);
+        $route = 'extending.php?panel=' . urlencode('CommentAudit/panel.php');
+        $registered = false;
+        foreach ($table['child'][$key === false ? -1 : $key + 10] ?? [] as $panel) {
+            if (($panel[2] ?? '') === $route && ($panel[0] ?? '') === 'AI评论审核') { $registered = true; }
+        }
+        $legacy = false;
+        foreach ($table['child'][3] ?? [] as $panel) {
+            if (($panel[2] ?? '') === $route) { $legacy = true; }
+        }
+        if (!$registered || $legacy) { self::registerAdminMenu(); }
+    }
+
+    /** 禁用时清理新旧入口。 */
+    private static function removeAdminMenu(): void
+    {
+        Helper::removePanel(3, 'CommentAudit/panel.php');
+        $parents = Options::alloc()->panelTable['parent'] ?? [];
+        foreach ($parents as $key => $name) {
+            if ($name === 'AI评论审核') {
+                Helper::removePanel($key + 10, 'CommentAudit/panel.php');
+                Helper::removeMenu($name);
+            }
+        }
+    }
+
+    /** 在 Typecho 原生插件设置页中组织规则和维护操作。 */
     public static function config(Form $form)
     {
-        SettingsForm::render($form, self::settings());
+        Admin\SettingsPage::render($form, self::settings());
     }
 
     public static function configHandle(array $settings, bool $isInit): void
@@ -116,7 +157,9 @@ class Plugin implements PluginInterface
 
     public static function assetUrl(string $file): string
     {
-        return rtrim(Options::alloc()->pluginUrl, '/') . '/CommentAudit/assets/' . $file . '?v=' . self::VERSION;
+        $path = __DIR__ . '/assets/' . $file;
+        $version = is_file($path) ? self::VERSION . '.' . filemtime($path) : self::VERSION;
+        return rtrim(Options::alloc()->pluginUrl, '/') . '/CommentAudit/assets/' . $file . '?v=' . $version;
     }
 
     /**
@@ -274,6 +317,13 @@ class Plugin implements PluginInterface
      */
     public static function adminFooter()
     {
+        try {
+            if (User::alloc()->pass('administrator', true)) { self::ensureAdminMenu(); }
+        } catch (\Throwable $error) {
+            error_log('[CommentAudit] Menu registration failed: ' . $error->getMessage());
+        }
+        // Typecho links parent menus directly. Hide its repeated child without changing core files.
+        echo '<style>.typecho-head-nav nav>menu>li:has(>a[href*="panel=CommentAudit"])>menu{display:none!important}</style>';
         try {
             $settings = self::settings();
             if (empty($settings['advancedCommentList'])) {

@@ -1,0 +1,115 @@
+/* Compact settings: paired fields with labels above controls. */
+.body.container:has(.commentaudit-settings-host) { max-width: 1160px; }
+.commentaudit-settings-layout { display: grid; grid-template-columns: 208px minmax(0, 1fr); gap: 22px; align-items: start; }
+.commentaudit-settings-content { min-width: 0; container: ca-settings-content / inline-size; }
+.commentaudit-settings-host nav.commentaudit-config-tabs { display: flex; flex-direction: column; flex-wrap: nowrap; gap: 14px; width: 100%; padding: 0; margin: 0; border: 0; border-radius: 0; background: transparent; position: sticky; top: 56px; }
+.commentaudit-settings-nav-group { padding: 7px; border: 1px solid var(--ca-border); border-radius: 8px; background: var(--ca-bg); min-width: 0; }
+.commentaudit-settings-host .commentaudit-config-tabs .btn { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 3px; flex: none; width: 100%; min-height: 54px; padding: 9px 10px; margin: 2px 0 0; border: 0; border-left: 3px solid transparent; border-radius: 5px; background: transparent; color: var(--ca-text); text-align: left; font-size: 13px; }
+.commentaudit-settings-host .commentaudit-config-tabs .btn:hover { background: var(--ca-soft-bg); }
+.commentaudit-settings-host .commentaudit-config-tabs .btn[aria-selected="true"] { color: var(--ca-accent); background: var(--ca-soft-bg); border-color: var(--ca-accent); box-shadow: none; font-weight: 600; }
+.commentaudit-nav-item-title { font-size: 13px; line-height: 1.4; }
+.commentaudit-nav-item-hint { color: var(--ca-muted); font-size: 11px; font-weight: 400; line-height: 1.4; }
+.commentaudit-settings-nav-label { display: flex; align-items: center; gap: 7px; padding: 6px 7px 9px; margin-bottom: 4px; border-bottom: 1px solid var(--ca-border); color: var(--ca-text); font-size: 12px; font-weight: 650; }
+.commentaudit-settings-nav-label > span { color: var(--ca-muted); font-size: 10px; font-weight: 400; font-variant-numeric: tabular-nums; }
+.commentaudit-settings-host .typecho-option-submit { margin-left: 230px; }
+.commentaudit-settings-host .commentaudit-settings-content .commentaudit-setting-section { border: 0; }
+.commentaudit-settings-host .commentaudit-settings-content .commentaudit-setting-section + .commentaudit-setting-section { border-top: 1px solid var(--ca-border); }
+.commentaudit-settings-host #ca-category-system .commentaudit-preference-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 16px; }
+.commentaudit-settings-host #ca-category-system .commentaudit-maintenance-fields .commentaudit-preference-row { display: block; }
+.commentaudit-settings-host .commentaudit-hero { margin-bottom: 16px; }
+.commentaudit-settings-host .commentaudit-config-tabs { margin-bottom: 16px; }
+.commentaudit-settings-host .commentaudit-settings-surface { border-radius: 8px; }
+.commentaudit-settings-host .commentaudit-setting-section { display: block; padding: 18px 22px; margin: 0; }
+.commentaudit-settings-host .commentaudit-section-heading {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 4px 12px;
+    max-width: none;
+    margin: 0 0 14px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+}
+.commentaudit-settings-host .commentaudit-section-heading h3 { margin: 0; font-size: 14px; line-height: 1.5; }
+.commentaudit-settings-host .commentaudit-section-heading p { flex: 1 1 250px; margin: 0; font-size: 11px; line-height: 1.6; }
+.commentaudit-settings-host .commentaudit-section-body { padding: 0; }
+.commentaudit-settings-host .commentaudit-config-grid,
+.commentaudit-settings-host .commentaudit-maintenance-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 22px; align-items: start; }
+.commentaudit-settings-host .commentaudit-setting-field,
+.commentaudit-settings-host .commentaudit-setting-field > li,
+.commentaudit-settings-host .commentaudit-preference-row { display: block; min-width: 0; width: 100%; margin: 0; padding: 0; border: 0; }
+.commentaudit-settings-host .commentaudit-setting-field + .commentaudit-setting-field,
+.commentaudit-settings-host .commentaudit-preference-row + .commentaudit-preference-row { border: 0; }
+.commentaudit-settings-host .commentaudit-field-meta { min-width: 0; margin-bottom: 5px; }
+.commentaudit-settings-host .commentaudit-field-meta :is(.typecho-label, label, strong) { display: block; margin: 0; padding: 0; color: var(--ca-text); font-size: 12px; font-weight: 600; line-height: 1.5; }
+.commentaudit-settings-host .commentaudit-field-control { min-width: 0; }
+.commentaudit-settings-host .commentaudit-field-control :is(input.text, input[type=number], input[type=password], textarea, select) {
+    display: block;
+    width: 100%;
+    max-width: 100%;
+    min-height: 36px;
+    padding: 7px 10px;
+    border-radius: 5px;
+    font-size: 13px;
+    line-height: 20px;
+}
+.commentaudit-settings-host .commentaudit-field-control textarea { height: 88px; min-height: 88px; }
+.commentaudit-settings-host .commentaudit-field-meta .description,
+.commentaudit-settings-host .commentaudit-field-control .description { margin: 5px 0 0; font-size: 11px; line-height: 1.6; }
+.commentaudit-settings-host .commentaudit-field-control .multiline { min-height: 36px; align-items: center; margin: 0 14px 0 0; }
+.commentaudit-settings-host #ca-quota select { max-width: 100%; }
+.commentaudit-settings-host .commentaudit-service-tools { margin: 12px 0 0; padding: 0; border: 0; }
+.commentaudit-settings-host .commentaudit-service-buttons .btn { min-height: 32px; padding: 6px 11px; font-size: 12px; }
+.commentaudit-settings-host .commentaudit-service-help,
+.commentaudit-settings-host .commentaudit-service-result { margin-top: 5px; font-size: 11px; }
+.commentaudit-model-action { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; margin-top: 7px; }
+.commentaudit-settings-host .commentaudit-model-action .btn { min-height: 28px; padding: 4px 9px; font-size: 11px; }
+.commentaudit-settings-host .commentaudit-model-action .commentaudit-service-result { flex: 1 1 150px; margin: 0; }
+.commentaudit-settings-host .commentaudit-connection-test { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding-top: 14px; border-top: 1px solid var(--ca-border); }
+.commentaudit-settings-host .commentaudit-connection-test .commentaudit-service-help { margin: 0; flex: 1 1 210px; }
+.commentaudit-settings-host .commentaudit-connection-test .commentaudit-service-result { flex-basis: 100%; margin: 0; }
+.commentaudit-settings-host .commentaudit-budget-summary { margin: 10px 0 0; padding: 8px 0 0; border-top: 1px solid var(--ca-border); background: transparent; }
+.commentaudit-settings-host .commentaudit-budget-metrics { display: inline-flex; font-size: 11px; gap: 4px 16px; margin-right: 16px; }
+.commentaudit-settings-host .commentaudit-budget-metrics dt,
+.commentaudit-settings-host .commentaudit-budget-metrics dd { font-size: 11px; }
+.commentaudit-settings-host .commentaudit-budget-help { display: inline; margin: 0; }
+.commentaudit-settings-host .commentaudit-budget-help > summary { display: inline-flex; font-size: 11px; }
+.commentaudit-settings-host .commentaudit-budget-help > div { display: block; padding-top: 7px; }
+.commentaudit-settings-host .commentaudit-budget-help p { font-size: 11px; }
+.commentaudit-settings-host .commentaudit-budget-note { font-size: 11px; margin: 5px 0; }
+.commentaudit-settings-host .commentaudit-model-tools select { margin-top: 7px; }
+.commentaudit-settings-host .typecho-option-submit { margin-top: 14px; padding: 10px 16px max(10px, env(safe-area-inset-bottom)); border-radius: 6px; }
+.commentaudit-settings-host .typecho-option-submit .btn { min-height: 36px; min-width: 120px; font-size: 13px; }
+.commentaudit-settings-host .typecho-option-submit .commentaudit-config-footer { font-size: 11px; }
+.commentaudit-settings-host .commentaudit-setting-field.commentaudit-choice.commentaudit-span { grid-column: 1 / -1; }
+.commentaudit-maintenance .commentaudit-preference-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 18px; }
+.commentaudit-maintenance .commentaudit-maintenance-fields .commentaudit-preference-row { display: block; }
+.commentaudit-maintenance .commentaudit-field-control .commentaudit-switch-row { min-height: 36px; justify-content: flex-start; }
+.commentaudit-maintenance .commentaudit-updater .commentaudit-disclosure { margin-top: 10px; padding-top: 9px; }
+.commentaudit-maintenance .commentaudit-updater .commentaudit-actions { margin-top: 10px; }
+@container ca-settings-content (max-width: 560px) {
+    .commentaudit-settings-host .commentaudit-config-grid,
+    .commentaudit-settings-host .commentaudit-maintenance-fields { grid-template-columns: minmax(0, 1fr); }
+}
+@container ca-settings (max-width: 760px) {
+    .commentaudit-settings-layout { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+    .commentaudit-settings-host nav.commentaudit-config-tabs { position: static; display: flex; gap: 8px; }
+    .commentaudit-settings-nav-group { display: flex; flex-wrap: wrap; gap: 5px; padding: 9px; }
+    .commentaudit-settings-nav-label { flex-basis: 100%; margin: 0 0 3px; padding: 0 2px 7px; }
+    .commentaudit-settings-host .commentaudit-config-tabs .btn { flex: 1 1 110px; width: auto; min-width: 0; min-height: 34px; padding: 7px 8px; margin: 0; text-align: left; }
+    .commentaudit-nav-item-hint { display: none; }
+    .commentaudit-settings-host .typecho-option-submit { margin-left: 0; }
+}
+@container ca-settings (max-width: 560px) {
+    .commentaudit-settings-host .commentaudit-config-grid,
+    .commentaudit-settings-host .commentaudit-maintenance-fields { grid-template-columns: minmax(0, 1fr); }
+    .commentaudit-settings-host .commentaudit-setting-section { padding: 16px; }
+    .commentaudit-settings-host .commentaudit-section-heading { gap: 3px; margin-bottom: 12px; }
+    .commentaudit-settings-host .commentaudit-section-heading p { flex-basis: 100%; }
+    .commentaudit-settings-host .commentaudit-preference-row { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+    .commentaudit-settings-host #ca-category-system .commentaudit-preference-row { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+}
+@media (max-width: 720px) {
+    .commentaudit-settings-host .commentaudit-field-control :is(input.text, input[type=number], input[type=password], textarea, select) { font-size: 16px; }
+}
