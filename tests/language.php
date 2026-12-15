@@ -11,10 +11,13 @@ namespace TypechoPlugin\CommentAudit\Ai {
     class DeepSeekClient {
         public static $calls = 0;
         public static $fail = false;
+        public static $result = null;
+        public static $lastFeatures = [];
         public static function audit(...$args) {
             ++self::$calls;
+            self::$lastFeatures = $args[2] ?? [];
             return self::$fail ? ['error' => true, 'reason' => 'ai_missing_key']
-                : ['decision' => 'pass', 'category' => 'normal', 'confidence' => 0.95];
+                : (self::$result ?? ['decision' => 'pass', 'category' => 'normal', 'confidence' => 0.95]);
         }
     }
 }
@@ -61,6 +64,26 @@ namespace {
     check(DeepSeekClient::$calls === 1, 'AI called once');
     DeepSeekClient::$fail = true;
     check(Engine::decide(['text' => 'Hello world!'], [], $settings)['decision'] === 'waiting', 'AI failure remains waiting');
+    DeepSeekClient::$fail = false;
+    DeepSeekClient::$result = [
+        'decision' => 'review', 'category' => 'ad', 'confidence' => 0.72,
+        'on_topic' => false, 'faithful' => true,
+    ];
+    $linkedAd = '产房视角挺重要，<a href="https://stadium-view.example/" target="_blank">stadium view</a> 上找找感觉。';
+    check(LocalPrecheck::hasLinkMarkup($linkedAd), 'HTML anchor survives link signal detection');
+    check(LocalPrecheck::linkCount($linkedAd) === 1, 'HTML href counts before tag stripping');
+    check(LocalPrecheck::linkCount('<a href="/guide">文章内链接</a>') === 0, 'Relative internal links are not counted as advertising links');
+    $result = Engine::decide(['text' => $linkedAd], ['title' => '分娩体验'], $settings);
+    check($result['decision'] === 'rejected' && $result['reason_code'] === 'ai_linked_offtopic_ad', 'Off-topic linked ad is rejected at trust threshold');
+    check(!empty(DeepSeekClient::$lastFeatures['has_link_markup']), 'AI receives original-link signal');
+
+    DeepSeekClient::$result['confidence'] = 0.69;
+    check(Engine::decide(['text' => $linkedAd], ['title' => '分娩体验'], $settings)['decision'] === 'waiting', 'Low-confidence linked ad remains review');
+    DeepSeekClient::$result['confidence'] = 0.72;
+    check(Engine::decide(['text' => '产房视角挺重要，stadium view 上找找感觉。'], ['title' => '分娩体验'], $settings)['decision'] === 'waiting', 'Unlinked off-topic brand is not auto-rejected');
+    DeepSeekClient::$result['on_topic'] = true;
+    check(Engine::decide(['text' => $linkedAd], ['title' => 'stadium view 观赛指南'], $settings)['decision'] === 'waiting', 'On-topic link is not auto-rejected');
+    DeepSeekClient::$result = null;
     $settings['blockWords'] = 'Hello';
     check(Engine::decide(['text' => 'Hello world!'], [], $settings)['reason_code'] === 'local_block_word', 'Blacklist precedence');
     $settings['blockWords'] = '';

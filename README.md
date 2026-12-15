@@ -3,9 +3,16 @@
 > 作者：羽忆  
 > 作者站点：https://lizihao.com/  
 > 项目仓库：https://github.com/RainReiki/CommentAudit  
-> 当前版本：1.2.0<br>
+> 当前版本：1.2.1<br>
 > 发布日期：2026-12-15<br>
 > 适用环境：Typecho 1.3.x、PHP 8.0+、MySQL / MariaDB
+
+---
+
+## 1.2.1 更新
+
+- 保留原始 HTML/Markdown 链接信号，避免锚文本清理后丢失广告证据。
+- 高置信、离题且含链接的广告直接拒绝；低置信或与文章相关的链接继续人工复核。
 
 ---
 

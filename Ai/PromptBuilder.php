@@ -11,7 +11,7 @@ if (!defined('__TYPECHO_ROOT_DIR__')) {
  */
 class PromptBuilder
 {
-    public const PROMPT_VERSION = '1.4';
+    public const PROMPT_VERSION = '1.5';
 
     /**
      * @param array $comment
@@ -56,6 +56,8 @@ JSON 字段：
 1. pass：正常讨论、正常提问、正常批评。一级评论参考文章主题，回复优先参考它回复的父评论和该分支对话。
 2. review：疑似广告、疑似引战、疑似仇恨、疑似威胁，或与其适用的讨论上下文明显无关且需复核。回复正常接话，即使偏离原文也不因此 review。
 3. block：明确广告、诈骗、色情、赌博、违法、严重辱骂、真实威胁、明显仇恨言论。
+3.1 明确广告与疑似推广的边界：评论把链接、链接锚文本、品牌名或服务名植入与其明显无关的文章内容中导流，应判 decision=block、category=ad；不要仅因语气像正常分享、广告很短或 severity 为 low 而改成 review。若只有陌生品牌词、链接与主题关系不明确或证据不足，则可 review/pass，不能只因出现链接拒绝。
+3.2 features.has_link_markup=true 表示原评论确有 HTML/Markdown/网址链接；正文经过清理后可能只保留锚文本，看不到 href。应结合文章上下文判断链接/品牌是否相关。比如生育/产房文章中插入与主题无关的“stadium view”链接，并且评论者名称或资料也呼应该品牌，是明确导流广告，应 block/ad。
 4. abuse_mild：轻度负面评价，例如“写得一般”“不太喜欢”。
 5. abuse_moderate：中度辱骂，例如“垃圾文章”“浪费时间”。
 6. abuse_severe：严重人身攻击，例如“傻逼”“去死”。

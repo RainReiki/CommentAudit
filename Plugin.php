@@ -31,12 +31,12 @@ require_once __DIR__ . '/Update/Guard.php';
  *
  * @package CommentAudit
  * @author 羽忆
- * @version 1.2.0
+ * @version 1.2.1
  * @link https://lizihao.com/
  */
 class Plugin implements PluginInterface
 {
-    public const VERSION = '1.2.0';
+    public const VERSION = '1.2.1';
     public const PLUGIN_NAME = 'CommentAudit';
 
     /**

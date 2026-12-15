@@ -147,6 +147,7 @@ class Logger
             'local_duplicate' => '重复评论',
             'engine_error' => '审核引擎异常',
             'ai_block_high' => 'AI 高置信拒绝',
+            'ai_linked_offtopic_ad' => '高置信离题链接广告',
             'ai_block_low_high_risk' => 'AI 低置信 + 高风险类别',
             'ai_block_low_low_risk' => 'AI 低置信 + 低风险类别',
             'ai_pass' => 'AI 通过',

@@ -37,7 +37,37 @@ class LocalPrecheck
      */
     public static function linkCount($text)
     {
-        return count(Blacklist::extractUrls(WordFilter::normalize($text)));
+        $text = html_entity_decode((string) $text, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        $urls = Blacklist::extractUrls($text);
+        if (preg_match_all('~\bhref\s*=\s*["\\\']([^"\\\']+)["\\\']~iu', $text, $matches)) {
+            foreach ($matches[1] as $url) {
+                if (preg_match('~^(?:https?:)?//|^[a-z0-9.-]+\.[a-z]{2,}(?:/|$)~iu', $url)) {
+                    $urls[] = $url;
+                }
+            }
+        }
+        $unique = [];
+        foreach ($urls as $url) {
+            $value = trim((string) $url);
+            $parts = parse_url(strpos($value, '://') === false ? 'http://' . $value : $value);
+            $key = $parts && !empty($parts['host'])
+                ? strtolower($parts['host']) . rtrim((string) ($parts['path'] ?? ''), '/')
+                    . (string) ($parts['query'] ?? '')
+                : strtolower($value);
+            $unique[$key] = true;
+        }
+        return count($unique);
+    }
+
+    /**
+     * 判断正文是否包含链接标记，即使 HTML 清理会移除其 href。
+     */
+    public static function hasLinkMarkup($text)
+    {
+        $text = html_entity_decode((string) $text, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        return preg_match('~<a\b[^>]*>~iu', $text) === 1
+            || preg_match('~\[[^\]]+\]\(\s*(?:https?://|//|www\.)[^)]*\)~iu', $text) === 1
+            || !empty(Blacklist::extractUrls($text));
     }
 
     /**
@@ -57,6 +87,10 @@ class LocalPrecheck
 
         if ($linkCount > $linkLimit && $linkLimit >= 0) {
             $flags[] = 'too_many_links';
+        }
+
+        if (self::hasLinkMarkup($rawText)) {
+            $flags[] = 'has_link_markup';
         }
 
         if ($trustLevel === 'new' && $linkCount > 0) {

@@ -134,6 +134,7 @@ class Engine
             'spam_count' => (int) ($reputation['spam_count'] ?? 0),
             'last_spam_at' => (int) ($reputation['last_spam_at'] ?? 0),
             'link_count' => LocalPrecheck::linkCount($rawText),
+            'has_link_markup' => LocalPrecheck::hasLinkMarkup($rawText),
             'comment_length' => function_exists('mb_strlen')
                 ? mb_strlen($text, 'UTF-8')
                 : strlen($text),
@@ -208,6 +209,14 @@ class Engine
                 $errorReason = 'ai_error';
             }
             return self::waiting($errorReason, $trustLevel, $ai, $flags);
+        }
+
+        // 明确离题的链接广告不应因模型选择 review 而落入人工队列。
+        // 使用信誉对应的 block 阈值，并要求模型同时判为广告、离题且正文含链接。
+        if ($category === 'ad' && $decision !== 'pass' && !$onTopic
+            && LocalPrecheck::hasLinkMarkup((string) ($comment['text'] ?? ''))
+            && $confidence >= $threshold) {
+            return self::reject('ai_linked_offtopic_ad', $trustLevel, $ai, $flags);
         }
 
         // 中度辱骂：第一次待审；24h 第 3 次拒绝；叠加威胁/仇恨/严重辱骂拒绝。
