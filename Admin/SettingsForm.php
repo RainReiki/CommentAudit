@@ -35,7 +35,7 @@ final class SettingsForm
         'thresholdNew' => [0, 1, 'any'],
         'thresholdNormal' => [0, 1, 'any'],
         'thresholdTrusted' => [0, 1, 'any'],
-        'logRetention' => [1, 3650],
+        'logRetention' => [1, 90],
         'cacheTtl' => [1, null],
     ];
 
@@ -303,7 +303,7 @@ final class SettingsForm
             }
         }
 
-        foreach (['deepseekSslVerify', 'deepseekDisableThinking', 'deepseekDebug', 'identityProtection', 'advancedCommentList'] as $name) {
+        foreach (['deepseekSslVerify', 'deepseekDisableThinking', 'deepseekDebug', 'identityProtection', 'advancedCommentList', 'keepConfigOnDeactivate'] as $name) {
             $value = $submitted[$name] ?? null;
             if (in_array($value, ['0', '1', 0, 1], true)) {
                 $settings[$name] = (int) $value;

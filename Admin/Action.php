@@ -98,6 +98,7 @@ class Action extends Base implements ActionInterface
         }
         $submitted['wordScopes'] = $this->request->getArray('wordScopes');
         $submitted['advancedCommentList'] = $this->request->get('advancedCommentList') === '1' ? 1 : 0;
+        $submitted['keepConfigOnDeactivate'] = $this->request->get('keepConfigOnDeactivate') === '1' ? 1 : 0;
         Helper::configPlugin(Plugin::PLUGIN_NAME, SettingsForm::merge($settings, $submitted));
         Notice::alloc()->set(_t('插件设置已保存'), 'success');
         $group = $this->request->get('settingsGroup', 'connection');
@@ -187,7 +188,8 @@ class Action extends Base implements ActionInterface
     {
         $settings = Plugin::settings();
         $settings['advancedCommentList'] = $this->request->get('advancedCommentList') === '1' ? 1 : 0;
-        $settings['logRetention'] = $this->readDays('logRetention', (int) $settings['logRetention'], 3650);
+        $settings['keepConfigOnDeactivate'] = $this->request->get('keepConfigOnDeactivate') === '1' ? 1 : 0;
+        $settings['logRetention'] = $this->readDays('logRetention', (int) $settings['logRetention'], 90);
         $settings['cacheTtl'] = $this->readDays('cacheTtl', (int) $settings['cacheTtl'], intdiv(PHP_INT_MAX - time(), 86400));
 
         Helper::configPlugin(Plugin::PLUGIN_NAME, $settings);

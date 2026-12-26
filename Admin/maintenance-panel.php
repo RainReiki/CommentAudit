@@ -18,8 +18,12 @@
     </header>
     <div class="commentaudit-section-body commentaudit-maintenance-fields">
         <div class="commentaudit-preference-row">
-            <div class="commentaudit-field-meta"><label for="ca-log-retention"><?php _e('日志保留天数'); ?></label><p class="description"><?php _e('默认 90 天。打开概览时清理超期日志。'); ?></p></div>
-            <div class="commentaudit-field-control commentaudit-control-short"><input id="ca-log-retention" type="number" name="logRetention" min="1" max="3650" required value="<?php echo (int) $plugin['logRetention']; ?>"></div>
+            <div class="commentaudit-field-meta"><label for="ca-log-retention"><?php _e('审核日志保留天数'); ?></label><p class="description"><?php _e('默认并且最长保留 90 天。超期记录会在打开概览或写入新日志时清理。'); ?></p></div>
+            <div class="commentaudit-field-control commentaudit-control-short"><input id="ca-log-retention" type="number" name="logRetention" min="1" max="90" required value="<?php echo min(90, max(1, (int) $plugin['logRetention'])); ?>"></div>
+        </div>
+        <div class="commentaudit-preference-row">
+            <div class="commentaudit-field-meta"><label for="ca-keep-config"><?php _e('停用时保留配置'); ?></label><p class="description"><?php _e('关闭插件时保留 API Key 和规则等配置，重新启用后可继续使用。审核日志、访客信誉和缓存数据无论此项如何设置都会保留。'); ?></p></div>
+            <div class="commentaudit-field-control"><label class="commentaudit-switch-row"><input id="ca-keep-config" type="checkbox" name="keepConfigOnDeactivate" value="1"<?php if (!empty($plugin['keepConfigOnDeactivate'])): ?> checked<?php endif; ?>><?php _e('保留插件配置'); ?></label></div>
         </div>
         <div class="commentaudit-preference-row">
             <div class="commentaudit-field-meta"><label for="ca-cache-ttl"><?php _e('缓存有效天数'); ?></label><p class="description"><?php _e('默认 7 天，对新写入的缓存生效。'); ?></p></div>

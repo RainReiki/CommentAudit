@@ -53,7 +53,9 @@ namespace {
     check($merged['cacheTtl'] === $settings['cacheTtl'] && $merged['logRetention'] === $settings['logRetention'], 'Invalid maintenance ranges must preserve saved values');
     $merged = SettingsForm::merge($settings, ['deepseekApiKey' => '', 'cacheTtl' => '8', 'logRetention' => '91', 'advancedCommentList' => '1']);
     check($merged['deepseekApiKey'] === '', 'An explicitly cleared credential must save');
-    check($merged['cacheTtl'] === 8 && $merged['logRetention'] === 91 && $merged['advancedCommentList'] === 1, 'Unified maintenance values must save');
+    check($merged['cacheTtl'] === 8 && $merged['logRetention'] === 90 && $merged['advancedCommentList'] === 1, 'Log retention must be capped at 90 days');
+    $merged = SettingsForm::merge($settings, ['keepConfigOnDeactivate' => '0']);
+    check($merged['keepConfigOnDeactivate'] === 0, 'Deactivation configuration retention preference must save');
     foreach (['model' => 'connection', 'quota' => 'system', 'updates' => 'system', 'local' => 'rules', 'policy' => 'policy', 'unknown' => 'connection'] as $old => $new) {
         check(SettingsForm::normalizePanel($old) === $new, 'Navigation alias: ' . $old);
     }
