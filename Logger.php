@@ -50,6 +50,12 @@ class Logger
             'manual_by' => 0,
             'created' => time(),
         ]));
+        try {
+            $settings = Plugin::settings();
+            Repository::pruneLogs((int) ($settings['logRetention'] ?? 90), 500);
+        } catch (\Throwable $e) {
+            // Log retention must never interrupt comment submission.
+        }
     }
 
     /**

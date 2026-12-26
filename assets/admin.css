@@ -204,6 +204,8 @@ html:has(#darkcss:not([disabled])) :is(.commentaudit-scope, .commentaudit-enhanc
 .commentaudit-trust-form { flex-wrap: nowrap; }
 .commentaudit-trust-form select { width: auto; min-width: 85px; }
 .commentaudit-list-note { margin: 12px 0 0; padding-top: 10px; border-top: 1px solid var(--ca-border); font-size: 11px; }
+.commentaudit-pagination { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-top: 14px; }
+.commentaudit-pagination .commentaudit-actions { margin-top: 0; }
 .commentaudit-table td.commentaudit-empty { padding: 30px 16px; text-align: center; color: var(--ca-muted); }
 .commentaudit-empty strong { display: block; color: var(--ca-text); font-size: 13px; font-weight: 500; }
 .commentaudit-empty p { margin: 5px 0 0; font-size: 12px; }

@@ -297,13 +297,26 @@ require $adminPath . '/menu.php';
             ];
             if (!in_array($filters['decision'], ['', 'approved', 'waiting', 'rejected', 'spam'], true)) { $filters['decision'] = ''; }
             if (!in_array($filters['trust_level'], ['', 'new', 'normal', 'trusted', 'whitelist'], true)) { $filters['trust_level'] = ''; }
+            $pageSize = 30;
+            $page = filter_var($request->get('page', 1), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+            $page = $page === false ? 1 : (int) $page;
             $rows = [];
+            $totalLogs = 0;
+            $totalPages = 1;
             $listError = false;
             try {
-                $rows = Repository::recentLogs(100, $filters);
+                $totalLogs = Repository::countLogs($filters);
+                $totalPages = max(1, (int) ceil($totalLogs / $pageSize));
+                $page = min($page, $totalPages);
+                $rows = Repository::recentLogs($pageSize, $filters, ($page - 1) * $pageSize);
             } catch (\Throwable $e) {
                 $listError = true;
             }
+            $logPageUrl = static function (int $targetPage) use ($options, $panelBase, $filters) {
+                $query = array_filter($filters, static fn($value) => $value !== '');
+                $query = ['tab' => 'logs', 'page' => $targetPage] + $query;
+                return $options->adminUrl($panelBase . '&' . http_build_query($query), true);
+            };
             ?>
             <div class="commentaudit-card">
                 <h3><?php _e('审核日志'); ?></h3>
@@ -395,7 +408,14 @@ require $adminPath . '/menu.php';
                     <?php endif; ?>
                     </tbody>
                 </table>
-                <p class="commentaudit-muted commentaudit-list-note"><?php echo _t('显示最近 %s 条记录，最多 100 条。', count($rows)); ?></p>
+                <div class="commentaudit-pagination" aria-label="<?php _e('审核日志分页'); ?>">
+                    <span class="commentaudit-muted"><?php echo _t('共 %s 条记录 · 每页 %s 条 · 最多保留 90 天或最新 500 条', number_format($totalLogs), $pageSize); ?></span>
+                    <div class="commentaudit-actions">
+                        <?php if ($page > 1): ?><a class="btn" href="<?php echo $h($logPageUrl($page - 1)); ?>"><?php _e('上一页'); ?></a><?php endif; ?>
+                        <span class="commentaudit-muted"><?php echo _t('第 %s / %s 页', $page, $totalPages); ?></span>
+                        <?php if ($page < $totalPages): ?><a class="btn" href="<?php echo $h($logPageUrl($page + 1)); ?>"><?php _e('下一页'); ?></a><?php endif; ?>
+                    </div>
+                </div>
             </div>
 
             <dialog id="commentaudit-log-modal" class="commentaudit-modal" aria-labelledby="commentaudit-log-modal-title">

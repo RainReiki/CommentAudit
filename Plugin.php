@@ -36,7 +36,7 @@ require_once __DIR__ . '/Update/Guard.php';
  */
 class Plugin implements PluginInterface
 {
-    public const VERSION = '1.2.1';
+    public const VERSION = '1.2.2';
     public const PLUGIN_NAME = 'CommentAudit';
 
     /**
@@ -91,8 +91,16 @@ class Plugin implements PluginInterface
         self::removeAdminMenu();
         Helper::removeAction('comment-audit');
 
-        // 数据表保留，避免误删历史日志和信誉数据。
-        return _t('评论审核插件已禁用，数据表已保留。');
+        // 日志、信誉与缓存表始终保留；配置是否保留由停用前的设置决定。
+        $settings = self::settings();
+        if (empty($settings['keepConfigOnDeactivate'])) {
+            Db::get()->query(
+                Db::get()->delete('table.options')->where('name = ?', 'plugin:' . self::PLUGIN_NAME)
+            );
+        }
+        return !empty($settings['keepConfigOnDeactivate'])
+            ? _t('评论审核插件已禁用，配置和数据表均已保留。')
+            : _t('评论审核插件已禁用，插件配置已清除，数据表仍已保留。');
     }
 
     /** 注册独立主菜单，同时迁移旧的“管理”下的入口。 */
@@ -373,6 +381,8 @@ class Plugin implements PluginInterface
         if (!is_array($settings['wordScopes'])) {
             $settings['wordScopes'] = $defaults['wordScopes'];
         }
+        $settings['logRetention'] = min(90, max(1, (int) ($settings['logRetention'] ?? 90)));
+        $settings['keepConfigOnDeactivate'] = !empty($settings['keepConfigOnDeactivate']) ? 1 : 0;
 
         return $settings;
     }
@@ -414,6 +424,7 @@ class Plugin implements PluginInterface
             'cacheTtl' => 7,
             'advancedCommentList' => 0,
             'logRetention' => 90,
+            'keepConfigOnDeactivate' => 1,
         ];
     }
 
@@ -497,6 +508,7 @@ class Plugin implements PluginInterface
             "CREATE INDEX IF NOT EXISTS `{$logs}_coid` ON `{$logs}` (`coid`)",
             "CREATE INDEX IF NOT EXISTS `{$logs}_cid` ON `{$logs}` (`cid`)",
             "CREATE INDEX IF NOT EXISTS `{$logs}_decision_created` ON `{$logs}` (`decision`, `created`)",
+            "CREATE INDEX IF NOT EXISTS `{$logs}_created` ON `{$logs}` (`created`)",
             "CREATE INDEX IF NOT EXISTS `{$logs}_reason_code` ON `{$logs}` (`reason_code`)",
             "CREATE INDEX IF NOT EXISTS `{$logs}_trust_level` ON `{$logs}` (`trust_level`)",
             "CREATE TABLE IF NOT EXISTS `{$reputation}` (

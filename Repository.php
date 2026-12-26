@@ -468,14 +468,26 @@ class Repository
      *
      * @param int $days
      */
-    public static function pruneLogs($days = 90)
+    public static function pruneLogs($days = 90, $maxRows = 500)
     {
-        $days = max(1, (int) $days);
+        $days = min(90, max(1, (int) $days));
+        $maxRows = max(100, (int) $maxRows);
         $db = self::db();
         $db->query(
             $db->delete('table.commentaudit_logs')
                 ->where('created < ?', time() - $days * 86400)
         );
+
+        // Keep the newest rows only, even on busy sites or when the retention cleanup has not run recently.
+        $boundary = $db->fetchRow(
+            $db->select('id')->from('table.commentaudit_logs')
+                ->order('id', Db::SORT_DESC)->limit(1, $maxRows - 1)
+        );
+        if ($boundary && isset($boundary['id'])) {
+            $db->query(
+                $db->delete('table.commentaudit_logs')->where('id < ?', (int) $boundary['id'])
+            );
+        }
     }
 
     /**
@@ -604,7 +616,7 @@ class Repository
      * @param array $filters
      * @return array
      */
-    public static function recentLogs($limit = 100, array $filters = [])
+    public static function recentLogs($limit = 30, array $filters = [], $offset = 0)
     {
         $db = self::db();
         $select = $db->select()->from('table.commentaudit_logs');
@@ -629,12 +641,44 @@ class Repository
             );
         }
 
-        $select->order('id', Db::SORT_DESC)->limit(max(1, (int) $limit));
+        $select->order('id', Db::SORT_DESC)->limit(max(1, (int) $limit), max(0, (int) $offset));
         return array_map([Logger::class, 'expandLog'], $db->fetchAll($select));
     }
 
     /**
-     * 日志详情。
+     * 按筛选条件统计审核日志数量。
+     *
+     * @param array $filters
+     * @return int
+     */
+    public static function countLogs(array $filters = [])
+    {
+        $db = self::db();
+        $select = $db->select(['COUNT(id)' => 'num'])->from('table.commentaudit_logs');
+
+        if (!empty($filters['decision'])) {
+            $select->where('decision = ?', $filters['decision']);
+        }
+        if (!empty($filters['reason_code'])) {
+            $select->where('reason_code = ?', $filters['reason_code']);
+        }
+        if (!empty($filters['trust_level'])) {
+            $select->where('trust_level = ?', $filters['trust_level']);
+        }
+        if (!empty($filters['keyword'])) {
+            $pattern = '%' . $filters['keyword'] . '%';
+            $select->where(
+                'author LIKE ? OR mail LIKE ? OR ip LIKE ? OR text LIKE ? OR ai_reason LIKE ?',
+                $pattern, $pattern, $pattern, $pattern, $pattern
+            );
+        }
+
+        $row = $db->fetchObject($select);
+        return $row && isset($row->num) ? max(0, (int) $row->num) : 0;
+    }
+
+    /**
+     * 日志详情.
      *
      * @param int $coid
      * @return array|null
