@@ -31,7 +31,7 @@ require_once __DIR__ . '/Update/Guard.php';
  *
  * @package CommentAudit
  * @author 羽忆
- * @version 1.2.1
+ * @version 1.2.2
  * @link https://lizihao.com/
  */
 class Plugin implements PluginInterface

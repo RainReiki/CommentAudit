@@ -247,7 +247,7 @@ API Key 使用遮罩显示；保留遮罩不会覆盖真实密钥，清空并保
 
 ## 安装
 
-1. 下载并解压 [CommentAudit-1.2.0.zip](https://github.com/RainReiki/CommentAudit/releases/download/v1.2.0/CommentAudit-1.2.0.zip)；
+1. 下载并解压 [CommentAudit-1.2.2.zip](https://github.com/RainReiki/CommentAudit/releases/download/v1.2.2/CommentAudit-1.2.2.zip)；
 2. 解压后把 `CommentAudit` 目录放到：
 
 ```text
@@ -520,7 +520,7 @@ https://github.com/RainReiki/CommentAudit/releases/latest
 插件包：
 
 ```text
-CommentAudit-1.2.0.zip
+CommentAudit-1.2.2.zip
 ```
 
 安装包内顶层目录为 `CommentAudit`，直接覆盖 `usr/plugins/CommentAudit` 即可。
